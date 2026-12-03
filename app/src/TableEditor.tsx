@@ -247,6 +247,7 @@ export default function TableEditor({ table, onLoad, onChange, onClear, saveStat
               className="btn btn-danger"
               onClick={() => {
                 setConfirmingClose(false);
+                setPendingRemove(null);
                 onClear();
               }}
             >

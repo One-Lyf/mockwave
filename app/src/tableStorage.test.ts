@@ -380,3 +380,46 @@ describe('tableStorage data-loss guards (unknown schema, future version, corrupt
     expect(JSON.parse(device.getItem(TABLES_STORAGE_KEY)!).tables).toHaveLength(2);
   });
 });
+
+describe('tableStorage backups and two instances', () => {
+  const backupKeys = (d: MemoryStorage): string[] => {
+    const keys: string[] = [];
+    for (let i = 0; i < d.length; i++) {
+      const k = d.key(i);
+      if (k && k.startsWith(TABLES_BACKUP_PREFIX)) keys.push(k);
+    }
+    return keys;
+  };
+
+  it('backs a raw value up once across 10 reloads with an extras entry', () => {
+    const device = new MemoryStorage();
+    const future = {
+      ...stored('f', 'Future'),
+      table: { name: 'Future', columns: [{ id: 'c0', name: 'x', type: 'futureType' }], rows: [] },
+    };
+    device.setItem(
+      TABLES_STORAGE_KEY,
+      JSON.stringify({ version: 1, lastOpenId: null, tables: [stored('a', 'Alpha'), future] }),
+    );
+    for (let i = 0; i < 10; i++) {
+      const s = openTableStorage({ storage: device, now: () => new Date(Date.UTC(2026, 11, 2, 12, 0, i)) });
+      s.save(makeTable('Alpha', `v${i}`), 'a');
+    }
+    expect(backupKeys(device)).toHaveLength(1);
+    const kept = JSON.parse(device.getItem(TABLES_STORAGE_KEY)!).tables.map((t: { id: string }) => t.id);
+    expect(kept).toContain('f');
+  });
+
+  it('does not drop a table another instance saved', () => {
+    const device = new MemoryStorage();
+    const a = openTableStorage({ storage: device });
+    const b = openTableStorage({ storage: device });
+    b.save(makeTable('Beta'), 'B');
+    a.save(makeTable('Alpha'), 'A');
+    const c = openTableStorage({ storage: device });
+    expect(c.loadAll().map((t) => t.id).sort()).toEqual(['A', 'B']);
+    b.setLastOpen('B');
+    a.remove('A');
+    expect(openTableStorage({ storage: device }).loadAll().map((t) => t.id)).toEqual(['B']);
+  });
+});

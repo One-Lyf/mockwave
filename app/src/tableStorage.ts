@@ -97,6 +97,8 @@ interface ReadResult {
   extras: unknown[];
   /** The raw value was not a clean v1 payload, so it must be backed up before any write. */
   dirty: boolean;
+  /** Dirty only because of extras: the top-level shape and version are fine. */
+  extrasOnly: boolean;
   /** The raw value is from a newer version: never write over it. */
   refuse: boolean;
 }
@@ -106,10 +108,10 @@ interface ReadResult {
 function sanitizePayload(parsed: unknown): ReadResult {
   const empty = emptyPayload();
   if (isRecord(parsed) && typeof parsed.version === 'number' && parsed.version > 1) {
-    return { payload: empty, extras: [], dirty: true, refuse: true };
+    return { payload: empty, extras: [], dirty: true, extrasOnly: false, refuse: true };
   }
   if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.tables)) {
-    return { payload: empty, extras: [], dirty: true, refuse: false };
+    return { payload: empty, extras: [], dirty: true, extrasOnly: false, refuse: false };
   }
   const tables: StoredTable[] = [];
   const extras: unknown[] = [];
@@ -124,7 +126,7 @@ function sanitizePayload(parsed: unknown): ReadResult {
   }
   const lastOpenId =
     typeof parsed.lastOpenId === 'string' && seen.has(parsed.lastOpenId) ? parsed.lastOpenId : null;
-  return { payload: { version: 1, lastOpenId, tables }, extras, dirty: extras.length > 0, refuse: false };
+  return { payload: { version: 1, lastOpenId, tables }, extras, dirty: extras.length > 0, extrasOnly: true, refuse: false };
 }
 
 function safeLocalStorage(): Storage | null {
@@ -182,6 +184,34 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
     return false;
   };
 
+  /** True when the raw value is already preserved: (extras-only dirtiness) some backup holds exactly this raw value or
+   *  a backup already holds every extras entry verbatim. Our own writes
+   *  keep extras verbatim, so a later edit must not add another backup of the same extras. */
+  const alreadyBackedUp = (raw: string, extraEntries: unknown[], extrasOnly: boolean): boolean => {
+    if (!storage) return false;
+    const wanted = extrasOnly ? extraEntries.map((e) => JSON.stringify(e)) : [];
+    try {
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (key === null || !key.startsWith(TABLES_BACKUP_PREFIX)) continue;
+        const value = storage.getItem(key);
+        if (!extrasOnly || value === null) continue;
+        if (value === raw) return true;
+        try {
+          const parsed: unknown = JSON.parse(value);
+          if (!isRecord(parsed) || !Array.isArray(parsed.tables)) continue;
+          const held = new Set(parsed.tables.map((e) => JSON.stringify(e)));
+          if (wanted.every((w) => held.has(w))) return true;
+        } catch {
+          // an unparsable backup cannot vouch for the extras
+        }
+      }
+    } catch {
+      // cannot tell: fall back to writing a backup
+    }
+    return false;
+  };
+
   const readDevice = (): StoragePayload => {
     if (!storage) return emptyPayload();
     let raw: string | null | undefined;
@@ -195,14 +225,14 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
     try {
       result = sanitizePayload(JSON.parse(raw));
     } catch {
-      result = { payload: emptyPayload(), extras: [], dirty: true, refuse: false };
+      result = { payload: emptyPayload(), extras: [], dirty: true, extrasOnly: false, refuse: false };
     }
     extras = result.extras;
     if (result.refuse) {
       refuse = true;
       deviceOk = false;
     }
-    if (result.dirty && !backUp(raw)) {
+    if (result.dirty && !alreadyBackedUp(raw, result.extras, result.extrasOnly) && !backUp(raw)) {
       // Cannot protect the original, so never write over it.
       refuse = true;
       deviceOk = false;
@@ -211,6 +241,13 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
   };
 
   let payload = readDevice();
+
+  /** Re-read the device so a write merges with what other tabs saved (the mutation that follows
+   *  is applied by id on top of the fresh payload). Memory-only sessions keep their own state. */
+  const refresh = (): void => {
+    if (!storage || !deviceOk || refuse) return;
+    payload = readDevice();
+  };
 
   const writeThrough = (): boolean => {
     if (!storage || !deviceOk || refuse) return false;
@@ -241,6 +278,7 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
       return cloneStored(payload.tables.find((t) => t.id === payload.lastOpenId));
     },
     save(table, id) {
+      refresh();
       const tid = id ?? newId();
       const entry: StoredTable = {
         id: tid,
@@ -256,6 +294,7 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
       return { id: tid, persistent: ok };
     },
     remove(id) {
+      refresh();
       payload.tables = payload.tables.filter((t) => t.id !== id);
       if (payload.lastOpenId === id) {
         payload.lastOpenId = payload.tables.length > 0 ? payload.tables[payload.tables.length - 1].id : null;
@@ -263,6 +302,7 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
       writeThrough();
     },
     setLastOpen(id) {
+      refresh();
       payload.lastOpenId = id;
       writeThrough();
     },
