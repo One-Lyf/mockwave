@@ -11,6 +11,7 @@
     "gen:sql": "UPDATE_SQL=1 vitest run engine/src/store/sql.test.ts"
   },
   "dependencies": {
+    "onelyf-design-system": "file:vendor/ds/onelyf-design-system-0.1.2.tgz",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },
