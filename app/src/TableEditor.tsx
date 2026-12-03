@@ -138,6 +138,8 @@ export default function TableEditor({ table, onLoad, onChange, onClear, saveStat
   const [copied, setCopied] = useState(false);
   // Close Table asks first: nothing is ever discarded without a confirm.
   const [confirmingClose, setConfirmingClose] = useState(false);
+  // Row and column removes ask first too, in the same inline confirm style.
+  const [pendingRemove, setPendingRemove] = useState<{ kind: 'row' | 'column'; index: number } | null>(null);
 
   if (!table) {
     return (
@@ -205,6 +207,34 @@ export default function TableEditor({ table, onLoad, onChange, onClear, saveStat
         <button type="button" className="btn" onClick={addRow}>
           Add Row
         </button>
+        {pendingRemove && (
+          <div
+            className="confirm-row"
+            role="group"
+            aria-label={pendingRemove.kind === 'row' ? 'Confirm removing the row' : 'Confirm removing the column'}
+          >
+            <span className="confirm-note">
+              {pendingRemove.kind === 'row'
+                ? `Remove row ${pendingRemove.index + 1}? Its values will be deleted.`
+                : `Remove column ${table.columns[pendingRemove.index]?.name || pendingRemove.index + 1}? Its values in every row will be deleted.`}
+            </span>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                const { kind, index } = pendingRemove;
+                setPendingRemove(null);
+                if (kind === 'row') removeRow(index);
+                else onChange(removeColumn(table, index));
+              }}
+            >
+              {pendingRemove.kind === 'row' ? 'Confirm Remove Row' : 'Confirm Remove Column'}
+            </button>
+            <button type="button" className="btn" onClick={() => setPendingRemove(null)}>
+              Keep It
+            </button>
+          </div>
+        )}
         {confirmingClose ? (
           <div className="confirm-row" role="group" aria-label="Confirm closing the table">
             <span className="confirm-note">
@@ -277,7 +307,7 @@ export default function TableEditor({ table, onLoad, onChange, onClear, saveStat
                       type="button"
                       className="btn btn-sm"
                       aria-label={`Remove column ${col.name || ci + 1}`}
-                      onClick={() => onChange(removeColumn(table, ci))}
+                      onClick={() => setPendingRemove({ kind: 'column', index: ci })}
                     >
                       Remove
                     </button>
@@ -315,7 +345,7 @@ export default function TableEditor({ table, onLoad, onChange, onClear, saveStat
                     type="button"
                     className="btn btn-sm"
                     aria-label={`Remove row ${ri + 1}`}
-                    onClick={() => removeRow(ri)}
+                    onClick={() => setPendingRemove({ kind: 'row', index: ri })}
                   >
                     Remove
                   </button>

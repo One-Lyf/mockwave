@@ -7,13 +7,17 @@
  *
  * The stored payload is one JSON record under TABLES_STORAGE_KEY: the saved tables plus the id
  * of the table that was open last, so a reload reopens it. Load never throws: corrupt JSON or a
- * corrupt entry is dropped (and overwritten on the next save) instead of breaking the app.
+ * corrupt entry is not served, but it is never destroyed: before the first write the raw value is
+ * copied to a backup key (never overwritten), entries this build cannot validate are written back
+ * verbatim, and a payload from a newer version is refused (memory mode, device left untouched).
  */
 
 import { COLUMN_TYPES, type BasewaveTable, type ColumnType } from '../../engine/src';
 
 export const TABLES_STORAGE_KEY = 'basewave.tables.v1';
 const PROBE_KEY = 'basewave.tables.probe';
+/** Raw copies of anything this build could not fully parse or validate live under this prefix. */
+export const TABLES_BACKUP_PREFIX = 'basewave.tables.backup.';
 
 /** A table as stored on the device: the editor table plus bookkeeping. */
 export interface StoredTable {
@@ -87,20 +91,40 @@ function isStoredTable(v: unknown): v is StoredTable {
   );
 }
 
-/** Drop anything corrupt from a parsed payload: a wrong top-level shape becomes empty, and each
- *  table entry must validate (first one wins on a duplicate id). */
-function sanitizePayload(parsed: unknown): StoragePayload {
-  if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.tables)) return emptyPayload();
+interface ReadResult {
+  payload: StoragePayload;
+  /** Entries this build cannot validate (or duplicate ids): kept verbatim, written back on save. */
+  extras: unknown[];
+  /** The raw value was not a clean v1 payload, so it must be backed up before any write. */
+  dirty: boolean;
+  /** The raw value is from a newer version: never write over it. */
+  refuse: boolean;
+}
+
+/** Split a parsed payload into the served view and the entries kept verbatim. A wrong top-level
+ *  shape serves empty and is marked dirty; a newer version is refused. */
+function sanitizePayload(parsed: unknown): ReadResult {
+  const empty = emptyPayload();
+  if (isRecord(parsed) && typeof parsed.version === 'number' && parsed.version > 1) {
+    return { payload: empty, extras: [], dirty: true, refuse: true };
+  }
+  if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.tables)) {
+    return { payload: empty, extras: [], dirty: true, refuse: false };
+  }
   const tables: StoredTable[] = [];
+  const extras: unknown[] = [];
   const seen = new Set<string>();
   for (const entry of parsed.tables) {
-    if (!isStoredTable(entry) || seen.has(entry.id)) continue;
+    if (!isStoredTable(entry) || seen.has(entry.id)) {
+      extras.push(entry);
+      continue;
+    }
     seen.add(entry.id);
     tables.push(entry);
   }
   const lastOpenId =
     typeof parsed.lastOpenId === 'string' && seen.has(parsed.lastOpenId) ? parsed.lastOpenId : null;
-  return { version: 1, lastOpenId, tables };
+  return { payload: { version: 1, lastOpenId, tables }, extras, dirty: extras.length > 0, refuse: false };
 }
 
 function safeLocalStorage(): Storage | null {
@@ -138,24 +162,60 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
     }
   }
 
+  let extras: unknown[] = [];
+  let refuse = false;
+
+  /** Copy the raw value to a fresh backup key. Never overwrites an existing key. */
+  const backUp = (raw: string): boolean => {
+    if (!storage) return false;
+    try {
+      const stamp = now().toISOString();
+      for (let n = 0; n < 1000; n++) {
+        const key = `${TABLES_BACKUP_PREFIX}${stamp}${n === 0 ? '' : `.${n}`}`;
+        if (storage.getItem(key) !== null) continue;
+        storage.setItem(key, raw);
+        return true;
+      }
+    } catch {
+      // fall through: no backup means no write
+    }
+    return false;
+  };
+
   const readDevice = (): StoragePayload => {
     if (!storage) return emptyPayload();
+    let raw: string | null | undefined;
     try {
-      const raw = storage.getItem(TABLES_STORAGE_KEY);
-      if (raw === null || raw === undefined) return emptyPayload();
-      return sanitizePayload(JSON.parse(raw));
+      raw = storage.getItem(TABLES_STORAGE_KEY);
     } catch {
-      // Unreadable or corrupt JSON: start empty; the next save overwrites it.
       return emptyPayload();
     }
+    if (raw === null || raw === undefined) return emptyPayload();
+    let result: ReadResult;
+    try {
+      result = sanitizePayload(JSON.parse(raw));
+    } catch {
+      result = { payload: emptyPayload(), extras: [], dirty: true, refuse: false };
+    }
+    extras = result.extras;
+    if (result.refuse) {
+      refuse = true;
+      deviceOk = false;
+    }
+    if (result.dirty && !backUp(raw)) {
+      // Cannot protect the original, so never write over it.
+      refuse = true;
+      deviceOk = false;
+    }
+    return result.payload;
   };
 
   let payload = readDevice();
 
   const writeThrough = (): boolean => {
-    if (!storage || !deviceOk) return false;
+    if (!storage || !deviceOk || refuse) return false;
     try {
-      storage.setItem(TABLES_STORAGE_KEY, JSON.stringify(payload));
+      storage.setItem(TABLES_STORAGE_KEY, JSON.stringify({ ...payload, tables: [...payload.tables, ...extras] }));
       return true;
     } catch {
       // Quota or private mode kicked in mid-session: keep serving from memory.
