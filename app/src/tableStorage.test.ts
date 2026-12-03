@@ -361,11 +361,43 @@ describe('tableStorage data-loss guards (unknown schema, future version, corrupt
     const device = new MemoryStorage();
     device.setItem(TABLES_STORAGE_KEY, 'garbage{');
     openTableStorage({ storage: device, now });
+    // A different bad value at the same clock tick must get its own key, not clobber the first.
+    device.setItem(TABLES_STORAGE_KEY, 'other-garbage{');
     openTableStorage({ storage: device, now });
     const backups = backupKeysOf(device);
     expect(backups).toHaveLength(2);
     expect(new Set(backups).size).toBe(2);
-    for (const k of backups) expect(device.getItem(k)).toBe('garbage{');
+    expect(backupValuesOf(device).sort()).toEqual(['garbage{', 'other-garbage{']);
+  });
+
+  const loadTimes = (device: MemoryStorage, n: number): void => {
+    for (let i = 0; i < n; i++) {
+      openTableStorage({ storage: device, now: () => new Date(Date.UTC(2026, 11, 2, 12, 0, i)) });
+    }
+  };
+
+  it('backs a corrupt raw value up once across 10 loads', () => {
+    const device = new MemoryStorage();
+    device.setItem(TABLES_STORAGE_KEY, 'garbage{');
+    loadTimes(device, 10);
+    expect(backupKeysOf(device)).toHaveLength(1);
+    expect(device.getItem(TABLES_STORAGE_KEY)).toBe('garbage{');
+  });
+
+  it('backs a wrong-shape raw value up once across 10 loads', () => {
+    const device = new MemoryStorage();
+    device.setItem(TABLES_STORAGE_KEY, JSON.stringify([1, 2, 3]));
+    loadTimes(device, 10);
+    expect(backupKeysOf(device)).toHaveLength(1);
+  });
+
+  it('backs a version-2 raw value up once across 10 loads', () => {
+    const device = new MemoryStorage();
+    const v2raw = JSON.stringify({ version: 2, lastOpenId: 'a', tables: [stored('a', 'Future')] });
+    device.setItem(TABLES_STORAGE_KEY, v2raw);
+    loadTimes(device, 10);
+    expect(backupKeysOf(device)).toHaveLength(1);
+    expect(device.getItem(TABLES_STORAGE_KEY)).toBe(v2raw);
   });
 
   it('does not create a backup key when the stored payload is clean', () => {

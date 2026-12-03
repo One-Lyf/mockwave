@@ -184,8 +184,8 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
     return false;
   };
 
-  /** True when the raw value is already preserved: (extras-only dirtiness) some backup holds exactly this raw value or
-   *  a backup already holds every extras entry verbatim. Our own writes
+  /** True when the raw value is already preserved: some backup holds exactly this raw value (any dirtiness kind) or,
+   *  for extras-only dirtiness, a backup already holds every extras entry verbatim. Our own writes
    *  keep extras verbatim, so a later edit must not add another backup of the same extras. */
   const alreadyBackedUp = (raw: string, extraEntries: unknown[], extrasOnly: boolean): boolean => {
     if (!storage) return false;
@@ -195,8 +195,9 @@ export function openTableStorage(opts: TableStorageOptions = {}): TableStorage {
         const key = storage.key(i);
         if (key === null || !key.startsWith(TABLES_BACKUP_PREFIX)) continue;
         const value = storage.getItem(key);
-        if (!extrasOnly || value === null) continue;
+        if (value === null) continue;
         if (value === raw) return true;
+        if (!extrasOnly) continue;
         try {
           const parsed: unknown = JSON.parse(value);
           if (!isRecord(parsed) || !Array.isArray(parsed.tables)) continue;
