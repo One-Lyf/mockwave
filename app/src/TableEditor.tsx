@@ -36,6 +36,8 @@ interface Props {
   onLoad: (t: BasewaveTable) => void;
   onChange: (t: BasewaveTable) => void;
   onClear: () => void;
+  /** Autosave result for the open table: 'saved' on the device, 'memory' only for this session. */
+  saveState: 'saved' | 'memory' | null;
 }
 
 type SheetState =
@@ -148,12 +150,14 @@ function ColumnSheet({
   ci,
   focusName,
   onChange,
+  onRequestRemove,
   onClose,
 }: {
   table: BasewaveTable;
   ci: number;
   focusName: boolean;
   onChange: (t: BasewaveTable) => void;
+  onRequestRemove: (ci: number) => void;
   onClose: () => void;
 }) {
   const col = table.columns[ci];
@@ -198,7 +202,7 @@ function ColumnSheet({
             type="button"
             className="btn btn-danger"
             onClick={() => {
-              onChange(removeColumn(table, ci));
+              onRequestRemove(ci);
               onClose();
             }}
           >
@@ -218,13 +222,13 @@ function RowSheet({
   table,
   ri,
   onChange,
-  onRemoveRow,
+  onRequestRemove,
   onClose,
 }: {
   table: BasewaveTable;
   ri: number;
   onChange: (t: BasewaveTable) => void;
-  onRemoveRow: (ri: number) => void;
+  onRequestRemove: (ri: number) => void;
   onClose: () => void;
 }) {
   const row = table.rows[ri];
@@ -259,7 +263,7 @@ function RowSheet({
             type="button"
             className="btn btn-danger"
             onClick={() => {
-              onRemoveRow(ri);
+              onRequestRemove(ri);
               onClose();
             }}
           >
@@ -274,8 +278,12 @@ function RowSheet({
   );
 }
 
-export default function TableEditor({ table, onLoad, onChange, onClear }: Props) {
+export default function TableEditor({ table, onLoad, onChange, onClear, saveState }: Props) {
   const [copied, setCopied] = useState(false);
+  // Close Table asks first: nothing is ever discarded without a confirm.
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  // Row and column removes ask first too, in the same inline confirm style.
+  const [pendingRemove, setPendingRemove] = useState<{ kind: 'row' | 'column'; index: number } | null>(null);
   const [sheet, setSheet] = useState<SheetState>(null);
   const chipRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -359,9 +367,67 @@ export default function TableEditor({ table, onLoad, onChange, onClear }: Props)
         <button type="button" className="btn" onClick={addRow}>
           Add Row
         </button>
-        <button type="button" className="btn" onClick={onClear}>
-          Back
-        </button>
+        {pendingRemove && (
+          <div
+            className="confirm-row"
+            role="group"
+            aria-label={pendingRemove.kind === 'row' ? 'Confirm removing the row' : 'Confirm removing the column'}
+          >
+            <span className="confirm-note">
+              {pendingRemove.kind === 'row'
+                ? `Remove row ${pendingRemove.index + 1}? Its values will be deleted.`
+                : `Remove column ${table.columns[pendingRemove.index]?.name || pendingRemove.index + 1}? Its values in every row will be deleted.`}
+            </span>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                const { kind, index } = pendingRemove;
+                setPendingRemove(null);
+                if (kind === 'row') removeRow(index);
+                else onChange(removeColumn(table, index));
+              }}
+            >
+              {pendingRemove.kind === 'row' ? 'Confirm Remove Row' : 'Confirm Remove Column'}
+            </button>
+            <button type="button" className="btn" onClick={() => setPendingRemove(null)}>
+              Keep It
+            </button>
+          </div>
+        )}
+        {confirmingClose ? (
+          <div className="confirm-row" role="group" aria-label="Confirm closing the table">
+            <span className="confirm-note">
+              {saveState === 'memory'
+                ? 'Close this table? It is not saved on this device and will be lost.'
+                : 'Close this table? Your edits are saved on this device.'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                setConfirmingClose(false);
+                setPendingRemove(null);
+                onClear();
+              }}
+            >
+              Confirm Close
+            </button>
+            <button type="button" className="btn" onClick={() => setConfirmingClose(false)}>
+              Keep Editing
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn" onClick={() => setConfirmingClose(true)}>
+            Close Table
+          </button>
+        )}
+        <span
+          className={saveState === 'memory' ? 'save-state save-state-unsaved' : 'save-state'}
+          aria-live="polite"
+        >
+          {saveState === 'memory' ? 'Not Saved on This Device' : 'Saved'}
+        </span>
       </div>
 
       {errors.length > 0 && (
@@ -407,7 +473,7 @@ export default function TableEditor({ table, onLoad, onChange, onClear }: Props)
                   type="button"
                   className="btn btn-sm"
                   aria-label={`Remove row ${ri + 1}`}
-                  onClick={() => removeRow(ri)}
+                  onClick={() => setPendingRemove({ kind: 'row', index: ri })}
                 >
                   Remove
                 </button>
@@ -467,6 +533,7 @@ export default function TableEditor({ table, onLoad, onChange, onClear }: Props)
           ci={sheetColIndex}
           focusName={sheet.focusName}
           onChange={onChange}
+          onRequestRemove={(ci) => setPendingRemove({ kind: 'column', index: ci })}
           onClose={() => setSheet(null)}
         />
       )}
@@ -475,7 +542,7 @@ export default function TableEditor({ table, onLoad, onChange, onClear }: Props)
           table={table}
           ri={sheet.rowIndex}
           onChange={onChange}
-          onRemoveRow={removeRow}
+          onRequestRemove={(ri) => setPendingRemove({ kind: 'row', index: ri })}
           onClose={() => setSheet(null)}
         />
       )}
