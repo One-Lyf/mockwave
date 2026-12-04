@@ -774,3 +774,22 @@ button:disabled {
     flex-wrap: wrap;
   }
 }
+
+/* Liv bubble (shared design-system LivDock). It rests bottom-right; the footer reserves the
+   bubble's height plus a gap (56px + 16px + 16px, and the safe area) so scrolled-to-the-end
+   content never sits under it. The open panel is a full-screen sheet on a phone and a
+   right-hand dock on desktop. */
+.mockwave-footer { padding-bottom: calc(var(--space-lg) + 88px + env(safe-area-inset-bottom, 0px)); }
+.ds-livdock.bw-livdock-host { z-index: 89; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.ds-livdock-panel.bw-liv-panel { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.18); }
+.ds-livdock-body > .lc-root { flex: 1; min-width: 0; height: 100%; }
+@media (max-width: 819.98px) {
+  .ds-livdock-panel.bw-liv-panel[data-open] {
+    top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100dvh; max-height: none;
+    border: 0; border-radius: 0;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (min-width: 820px) {
+  .ds-livdock-panel.bw-liv-panel[data-open] { top: 12px; bottom: 12px; width: min(440px, calc(100vw - 24px)); max-height: none; }
+}

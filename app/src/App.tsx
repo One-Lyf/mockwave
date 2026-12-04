@@ -19,6 +19,7 @@ import type { BasewaveTable, SchemaImport, SchemaType } from '../../engine/src';
 import { openTableStorage, type TableStorage } from './tableStorage';
 import ThemeToggle from './ThemeToggle';
 import TableEditor from './TableEditor';
+import BasewaveLiv from './BasewaveLiv';
 
 import './index.css';
 
@@ -427,6 +428,9 @@ interface User {
       <footer className="mockwave-footer">
         <p>Data Mocking for Modern Development</p>
       </footer>
+
+      {/* Liv is the shared floating bubble (design-system LivDock). The footer reserves its lane. */}
+      <BasewaveLiv />
     </div>
   );
 }
