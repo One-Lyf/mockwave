@@ -192,7 +192,17 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
   }, [unsaved]);
+  // Rows is edited as text so it can be empty while typing; it is parsed and clamped on blur,
+  // Enter and Generate. `rows` is the last valid value (an empty blur falls back to it).
   const [rows, setRows] = useState<number>(DEFAULT_ROWS);
+  const [rowsDraft, setRowsDraft] = useState<string>(String(DEFAULT_ROWS));
+  const commitRows = (): number => {
+    const n = Math.floor(Number(rowsDraft));
+    const next = rowsDraft.trim() !== '' && Number.isFinite(n) ? Math.max(1, Math.min(MAX_ROWS, n)) : rows;
+    setRows(next);
+    setRowsDraft(String(next));
+    return next;
+  };
 
   const handleGenerateMock = () => {
     setError(null);
@@ -219,7 +229,7 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
     }
 
     try {
-      const rowCount = Math.max(1, Math.min(MAX_ROWS, rows));
+      const rowCount = commitRows();
       // Object roots emit one record per row; array roots take the row count as their length
       const { data } = imp.config.root.type === 'object'
         ? generateMockRows(imp.config, { rows: rowCount })
@@ -261,15 +271,12 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
         <div className="header-row">
           <div className="brand">
             <h1>Basewave</h1>
-            <span className="module-tag">Data</span>
-            <p className="tagline">Your App's Data</p>
           </div>
-          {/* Basewave ships as a free preview: every feature works with no account or purchase. */}
-          <p className="preview-badges">
-            <span className="preview-pill">Free preview</span>
-            <span className="preview-pill brand">Part of WaveRider</span>
-            {!embedded && <ThemeToggle />}
-          </p>
+          {!embedded && (
+            <p className="preview-badges">
+              <ThemeToggle />
+            </p>
+          )}
         </div>
       </header>
 
@@ -285,7 +292,6 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
         <section className="import-panel" aria-labelledby="import-heading">
           <div className="panel-head">
             <h2 id="import-heading">Import Your Schema</h2>
-            <span className="module-tag">Step 1</span>
           </div>
           <p>
             Paste your data schema, TypeScript interface, or JSON structure below.
@@ -345,37 +351,27 @@ interface User {
 
           {error && <div className="error" role="alert">{error}</div>}
 
-          <div className="example-row" role="group" aria-label="Rows">
-            <span className="example-label">Rows</span>
+          <div className="qw-rows">
+            <label className="example-label" htmlFor="bw-rows">Rows</label>
+            <input
+              id="bw-rows"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_ROWS}
+              value={rowsDraft}
+              onChange={(e) => setRowsDraft(e.target.value)}
+              onBlur={commitRows}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  commitRows();
+                }
+              }}
+            />
             <button
               type="button"
-              className="btn"
-              aria-label="Fewer Rows"
-              disabled={rows <= 1}
-              onClick={() => setRows((n) => Math.max(1, n - 1))}
-            >
-              -
-            </button>
-            <span className="count" aria-live="polite">{rows}</span>
-            <button
-              type="button"
-              className="btn"
-              aria-label="More Rows"
-              disabled={rows >= MAX_ROWS}
-              onClick={() => setRows((n) => Math.min(MAX_ROWS, n + 1))}
-            >
-              +
-            </button>
-          </div>
-
-          <div className="import-actions">
-            <span className="count" aria-live="polite">
-              {schemaInput.trim() ? `${schemaInput.split('\n').length} lines` : 'Nothing pasted yet'}
-            </span>
-            <kbd className="kbd">Ctrl Enter</kbd>
-            <button
-              type="button"
-              className="btn"
+              className="qw-clear"
               onClick={() => {
                 setSchemaInput('');
                 setError(null);
@@ -384,6 +380,9 @@ interface User {
             >
               Clear
             </button>
+          </div>
+
+          <div className="import-actions">
             <button
               className="primary-btn"
               onClick={handleGenerateMock}
@@ -399,7 +398,6 @@ interface User {
             <section className="export-panel">
               <div className="panel-head">
                 <h2>Generated Mock</h2>
-                <span className="module-tag">Step 2</span>
               </div>
               <p className="detected">
                 Detected {result.format}: <code>{result.name}</code>
@@ -426,7 +424,8 @@ interface User {
       </main>
 
       <footer className="mockwave-footer">
-        <p>Data Mocking for Modern Development</p>
+        {/* Basewave ships as a free preview: every feature works with no account or purchase. */}
+        <p>About: free preview, part of WaveRider</p>
       </footer>
 
       {/* Liv is the shared floating bubble (design-system LivDock). The footer reserves its lane. */}
