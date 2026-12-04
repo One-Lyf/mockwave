@@ -20,6 +20,9 @@ import { openTableStorage, type TableStorage } from './tableStorage';
 import ThemeToggle from './ThemeToggle';
 import TableEditor from './TableEditor';
 import BasewaveLiv from './BasewaveLiv';
+import HomeTables from './HomeTables';
+import HeaderMenu from './HeaderMenu';
+import type { StoredTable } from './tableStorage';
 
 import './index.css';
 
@@ -137,6 +140,7 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [tab, setTab] = useState<'tables' | 'schema'>('tables');
   const [runId, setRunId] = useState<number>(0);
   // Device storage for tables, opened once. The last open table is restored on load so a
   // reload brings the editor back to it (ui-1127 part 3).
@@ -167,6 +171,12 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
   const handleLoadTable = (t: BasewaveTable) => {
     persist(t, null);
     setTable(t);
+  };
+
+  const handleOpenSaved = (s: StoredTable) => {
+    storage.setLastOpen(s.id);
+    tableIdRef.current = s.id;
+    setTable(s.table);
   };
 
   const handleChangeTable = (t: BasewaveTable) => {
@@ -271,24 +281,66 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
         <div className="header-row">
           <div className="brand">
             <h1>Basewave</h1>
+            <span className="data-tag">Data</span>
           </div>
           {!embedded && (
-            <p className="preview-badges">
+            <div className="header-tools">
               <ThemeToggle />
-            </p>
+              <HeaderMenu />
+            </div>
           )}
         </div>
       </header>
 
       <main className="mockwave-main">
-        <TableEditor
-          table={table}
-          onLoad={handleLoadTable}
-          onChange={handleChangeTable}
-          onClear={handleClearTable}
-          saveState={table ? saveState : null}
-        />
+        <div className="bw-tabs" role="tablist" aria-label="Basewave Tools">
+          <button
+            type="button"
+            role="tab"
+            id="bw-tab-tables"
+            aria-selected={tab === 'tables'}
+            aria-controls="bw-panel-tables"
+            className={`bw-tab${tab === 'tables' ? ' active' : ''}`}
+            onClick={() => setTab('tables')}
+          >
+            Tables
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="bw-tab-schema"
+            aria-selected={tab === 'schema'}
+            aria-controls="bw-panel-schema"
+            className={`bw-tab${tab === 'schema' ? ' active' : ''}`}
+            onClick={() => setTab('schema')}
+          >
+            Schema to Mock
+          </button>
+        </div>
 
+        {tab === 'tables' && (
+          <div role="tabpanel" id="bw-panel-tables" aria-labelledby="bw-tab-tables">
+            {table ? (
+              <TableEditor
+                table={table}
+                onLoad={handleLoadTable}
+                onChange={handleChangeTable}
+                onClear={handleClearTable}
+                saveState={saveState}
+              />
+            ) : (
+              <HomeTables
+                saved={storage.loadAll()}
+                persistent={storage.persistent}
+                onOpenSaved={handleOpenSaved}
+                onLoad={handleLoadTable}
+              />
+            )}
+          </div>
+        )}
+
+        {tab === 'schema' && (
+          <div role="tabpanel" id="bw-panel-schema" aria-labelledby="bw-tab-schema" className="bw-schema">
         <section className="import-panel" aria-labelledby="import-heading">
           <div className="panel-head">
             <h2 id="import-heading">Import Your Schema</h2>
@@ -421,11 +473,16 @@ interface User {
             </section>
           </ResultBoundary>
         )}
+          </div>
+        )}
       </main>
 
       <footer className="mockwave-footer">
         {/* Basewave ships as a free preview: every feature works with no account or purchase. */}
-        <p>About: free preview, part of WaveRider</p>
+        <p>
+          Free preview, part of WaveRider.{' '}
+          {storage.persistent ? 'Tables save on this device.' : 'Tables are not saved on this device in this browser.'}
+        </p>
       </footer>
 
       {/* Liv is the shared floating bubble (design-system LivDock). The footer reserves its lane. */}
