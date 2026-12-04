@@ -85,15 +85,44 @@ test('basewave functions kept: rows clamp, clear, ctrl+enter, theme cycles', asy
   await expect(clear).toBeDisabled();
   await page.getByRole('button', { name: 'TypeScript' }).click();
   await expect(clear).toBeEnabled();
-  await rows.fill('3');
+  // Real keystrokes (not fill): Backspace empties the field, then typing 8 gives exactly 8.
+  const countIds = async () => (await page.locator('pre.code-output').innerText()).match(/\bid\b/g)!.length;
+  await rows.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await expect(rows).toHaveValue('');
+  await page.keyboard.type('8');
+  await expect(rows).toHaveValue('8');
   await page.getByRole('button', { name: 'Generate Mock Data' }).click();
   await expect(page.locator('pre.code-output')).toContainText('mockRecipe');
-  const count = (await page.locator('pre.code-output').innerText()).match(/\bid\b/g)!.length;
-  expect(count).toBe(3);
-  await rows.fill('99999');
-  const v = Number(await rows.inputValue());
-  expect(v).toBeGreaterThan(1);
-  expect(v).toBeLessThan(99999);
+  expect(await countIds()).toBe(8);
+  // Empty on blur falls back to the last valid value.
+  await rows.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.getByRole('textbox', { name: 'Schema' }).click();
+  await expect(rows).toHaveValue('8');
+  // Out of range clamps on Enter (high) and on blur (zero).
+  await rows.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('99999');
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveValue('100');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('0');
+  await page.getByRole('textbox', { name: 'Schema' }).click();
+  await expect(rows).toHaveValue('1');
+  // A pending draft is committed by Generate itself (Ctrl+Enter from the schema box).
+  await rows.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('3');
+  await page.getByRole('textbox', { name: 'Schema' }).press('Control+Enter');
+  expect(await countIds()).toBe(3);
   await clear.click();
   await expect(page.getByRole('textbox', { name: 'Schema' })).toHaveValue('');
   // Ctrl/Cmd+Enter still generates.

@@ -192,7 +192,17 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
   }, [unsaved]);
+  // Rows is edited as text so it can be empty while typing; it is parsed and clamped on blur,
+  // Enter and Generate. `rows` is the last valid value (an empty blur falls back to it).
   const [rows, setRows] = useState<number>(DEFAULT_ROWS);
+  const [rowsDraft, setRowsDraft] = useState<string>(String(DEFAULT_ROWS));
+  const commitRows = (): number => {
+    const n = Math.floor(Number(rowsDraft));
+    const next = rowsDraft.trim() !== '' && Number.isFinite(n) ? Math.max(1, Math.min(MAX_ROWS, n)) : rows;
+    setRows(next);
+    setRowsDraft(String(next));
+    return next;
+  };
 
   const handleGenerateMock = () => {
     setError(null);
@@ -219,7 +229,7 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
     }
 
     try {
-      const rowCount = Math.max(1, Math.min(MAX_ROWS, rows));
+      const rowCount = commitRows();
       // Object roots emit one record per row; array roots take the row count as their length
       const { data } = imp.config.root.type === 'object'
         ? generateMockRows(imp.config, { rows: rowCount })
@@ -349,10 +359,14 @@ interface User {
               inputMode="numeric"
               min={1}
               max={MAX_ROWS}
-              value={rows}
-              onChange={(e) => {
-                const n = Math.floor(Number(e.target.value));
-                if (Number.isFinite(n) && e.target.value !== '') setRows(Math.max(1, Math.min(MAX_ROWS, n)));
+              value={rowsDraft}
+              onChange={(e) => setRowsDraft(e.target.value)}
+              onBlur={commitRows}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  commitRows();
+                }
               }}
             />
             <button
