@@ -98,49 +98,12 @@ body {
   line-height: 1.1;
 }
 
-.mockwave-header .tagline {
-  color: var(--ink-2);
-  font-size: 0.9rem;
-}
-
 /* Module tag: the data module's colour, as in the shell's library and flow nodes. */
-.module-tag {
-  align-self: center;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: var(--sd-data);
-  background: var(--sd-data-bg);
-}
-
 .preview-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-}
-
-.preview-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 var(--space-md);
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.preview-pill.brand {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: transparent;
 }
 
 .theme-toggle {
@@ -149,6 +112,51 @@ body {
   font-size: 0.75rem;
   border-radius: 999px;
 }
+
+/* Icon-only theme button; 44px hit area (phone minimum). */
+.qw-theme {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-row { flex-wrap: nowrap; }
+
+.mockwave-footer p { margin: 0; }
+
+/* Rows: a plain number field with Clear as a quiet text button beside it. */
+.qw-rows { display: flex; align-items: center; gap: 10px; margin: var(--space-md) 0; }
+.qw-rows input {
+  width: 80px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+}
+.qw-rows input:focus { outline: none; border-color: var(--accent); }
+.qw-rows .qw-clear {
+  margin-left: auto;
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+  border: 0;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 400;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-md);
+}
+.qw-rows .qw-clear:hover:not(:disabled) { color: var(--ink-1); }
+@media (max-width: 768px) { .import-actions .primary-btn { width: 100%; } }
 
 .mockwave-main {
   flex: 1;
@@ -191,20 +199,6 @@ body {
   align-items: center;
   gap: var(--space-sm);
   margin-top: var(--space-md);
-}
-
-.import-actions .count {
-  flex: 1 1 auto;
-  color: var(--ink-3);
-  font-size: 0.8rem;
-}
-
-.kbd {
-  font: 600 0.65rem var(--font-mono);
-  color: var(--ink-2);
-  border: 1px solid var(--edge);
-  border-radius: 4px;
-  padding: 1px 5px;
 }
 
 .example-row {

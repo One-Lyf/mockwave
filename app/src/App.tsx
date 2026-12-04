@@ -261,15 +261,12 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
         <div className="header-row">
           <div className="brand">
             <h1>Basewave</h1>
-            <span className="module-tag">Data</span>
-            <p className="tagline">Your App's Data</p>
           </div>
-          {/* Basewave ships as a free preview: every feature works with no account or purchase. */}
-          <p className="preview-badges">
-            <span className="preview-pill">Free preview</span>
-            <span className="preview-pill brand">Part of WaveRider</span>
-            {!embedded && <ThemeToggle />}
-          </p>
+          {!embedded && (
+            <p className="preview-badges">
+              <ThemeToggle />
+            </p>
+          )}
         </div>
       </header>
 
@@ -285,7 +282,6 @@ export default function App({ embedded = false }: { embedded?: boolean }) {
         <section className="import-panel" aria-labelledby="import-heading">
           <div className="panel-head">
             <h2 id="import-heading">Import Your Schema</h2>
-            <span className="module-tag">Step 1</span>
           </div>
           <p>
             Paste your data schema, TypeScript interface, or JSON structure below.
@@ -345,37 +341,23 @@ interface User {
 
           {error && <div className="error" role="alert">{error}</div>}
 
-          <div className="example-row" role="group" aria-label="Rows">
-            <span className="example-label">Rows</span>
+          <div className="qw-rows">
+            <label className="example-label" htmlFor="bw-rows">Rows</label>
+            <input
+              id="bw-rows"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_ROWS}
+              value={rows}
+              onChange={(e) => {
+                const n = Math.floor(Number(e.target.value));
+                if (Number.isFinite(n) && e.target.value !== '') setRows(Math.max(1, Math.min(MAX_ROWS, n)));
+              }}
+            />
             <button
               type="button"
-              className="btn"
-              aria-label="Fewer Rows"
-              disabled={rows <= 1}
-              onClick={() => setRows((n) => Math.max(1, n - 1))}
-            >
-              -
-            </button>
-            <span className="count" aria-live="polite">{rows}</span>
-            <button
-              type="button"
-              className="btn"
-              aria-label="More Rows"
-              disabled={rows >= MAX_ROWS}
-              onClick={() => setRows((n) => Math.min(MAX_ROWS, n + 1))}
-            >
-              +
-            </button>
-          </div>
-
-          <div className="import-actions">
-            <span className="count" aria-live="polite">
-              {schemaInput.trim() ? `${schemaInput.split('\n').length} lines` : 'Nothing pasted yet'}
-            </span>
-            <kbd className="kbd">Ctrl Enter</kbd>
-            <button
-              type="button"
-              className="btn"
+              className="qw-clear"
               onClick={() => {
                 setSchemaInput('');
                 setError(null);
@@ -384,6 +366,9 @@ interface User {
             >
               Clear
             </button>
+          </div>
+
+          <div className="import-actions">
             <button
               className="primary-btn"
               onClick={handleGenerateMock}
@@ -399,7 +384,6 @@ interface User {
             <section className="export-panel">
               <div className="panel-head">
                 <h2>Generated Mock</h2>
-                <span className="module-tag">Step 2</span>
               </div>
               <p className="detected">
                 Detected {result.format}: <code>{result.name}</code>
@@ -426,7 +410,8 @@ interface User {
       </main>
 
       <footer className="mockwave-footer">
-        <p>Data Mocking for Modern Development</p>
+        {/* Basewave ships as a free preview: every feature works with no account or purchase. */}
+        <p>About: free preview, part of WaveRider</p>
       </footer>
 
       {/* Liv is the shared floating bubble (design-system LivDock). The footer reserves its lane. */}
