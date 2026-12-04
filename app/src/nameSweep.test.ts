@@ -13,6 +13,9 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const SELF = 'nameSweep.test.ts';
+// The two whole-repo scans parse every app and engine source with the TypeScript compiler, which can
+// pass the 5 s vitest default on a cold or loaded runner. An explicit ceiling keeps them from flaking.
+const SWEEP_TIMEOUT_MS = 30_000;
 const BRAND = ['Mock', 'wave'].join(''); // built so this file's own scan stays clean
 
 function sourceFiles(dir: string, exts: RegExp, out: string[] = []): string[] {
@@ -156,7 +159,7 @@ describe('name sweep: user-facing strings say Basewave, never Mockwave', () => {
       });
     }
     expect(hits).toEqual([]);
-  });
+  }, SWEEP_TIMEOUT_MS);
 
   it('the HTML titles and the rendered header say Basewave', () => {
     const indexHtml = readFileSync(join(repoRoot, 'app/index.html'), 'utf8');
@@ -242,5 +245,5 @@ describe('stripComments reads TypeScript the way the compiler does (mockwave#25 
     expect(files.length).toBeGreaterThan(30);
     const open = files.filter((f) => strip(readFileSync(f, 'utf8'), f).open);
     expect(open).toEqual([]);
-  });
+  }, SWEEP_TIMEOUT_MS);
 });
