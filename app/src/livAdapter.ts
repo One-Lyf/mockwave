@@ -53,3 +53,7 @@ export function createBasewaveLivAdapter(): LivChatAdapter {
     },
   };
 }
+
+/** Voice Mode's caption in the shell: the shared chat would otherwise say "Liv is listening", but
+ *  nothing here can reply yet. Honest instead: words fill the message, nothing is answered. */
+export const NOT_CONNECTED_VOICE_CAPTION = 'Liv is not connected in Basewave yet. Voice only fills the message; nothing is answered.';

@@ -29,4 +29,20 @@ describe('BasewaveLiv', () => {
     await act(async () => { root.unmount(); });
     host.remove();
   });
+
+  it('Voice Mode does not claim Liv is listening while the shell cannot reply', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => { root.render(createElement(BasewaveLiv)); });
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true })); });
+    const voice = document.querySelector<HTMLButtonElement>('button[aria-label="Voice Mode"]');
+    expect(voice).not.toBeNull();
+    await act(async () => { voice!.click(); });
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/is listening/i);
+    expect(text).toContain('not connected in Basewave');
+    await act(async () => { root.unmount(); });
+    host.remove();
+  });
 });

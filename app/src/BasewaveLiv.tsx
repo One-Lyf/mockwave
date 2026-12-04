@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LivChat, LivDock, livChatStylesheet } from 'onelyf-design-system';
-import { BASEWAVE_LIV_HAT, createBasewaveLivAdapter } from './livAdapter';
+import { BASEWAVE_LIV_HAT, NOT_CONNECTED_VOICE_CAPTION, createBasewaveLivAdapter } from './livAdapter';
 
 // The shared chat reads `--ds-*` tokens; Basewave defines `--sd-*` (studio-tokens.css, both
 // themes). Mapped on the dock and the chat root so the bubble and the chat follow the app's
@@ -48,7 +48,7 @@ export default function BasewaveLiv() {
         ariaLabel="Open Liv Chat"
         title="Liv: drag to move, tap to open"
       >
-        <LivChat hat={BASEWAVE_LIV_HAT} adapter={adapter} onMinimize={collapse} onClose={collapse} />
+        <LivChat hat={BASEWAVE_LIV_HAT} adapter={adapter} voiceCaption={NOT_CONNECTED_VOICE_CAPTION} onMinimize={collapse} onClose={collapse} />
       </LivDock>
     </>
   );
