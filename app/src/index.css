@@ -215,7 +215,7 @@ body {
 }
 
 .chip {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 var(--space-md);
   border-radius: 999px;
   background: var(--surface-2);
@@ -871,4 +871,5 @@ button:disabled {
 .home-row-name { text-transform: capitalize; flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .home-row-name small { text-transform: none; display: block; font-weight: 400; color: var(--ink-2); font-size: 0.8rem; }
 .home-chev { color: var(--ink-2); font-size: 1.2rem; }
-.home-blank { width: 100%; }
+.home-blank { width: 100%; min-height: 44px; }
+.import-actions .primary-btn { min-height: 44px; }

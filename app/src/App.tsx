@@ -480,7 +480,7 @@ interface User {
       <footer className="mockwave-footer">
         {/* Basewave ships as a free preview: every feature works with no account or purchase. */}
         <p>
-          Free preview, part of WaveRider.{' '}
+          About: free preview, part of WaveRider.{' '}
           {storage.persistent ? 'Tables save on this device.' : 'Tables are not saved on this device in this browser.'}
         </p>
       </footer>
