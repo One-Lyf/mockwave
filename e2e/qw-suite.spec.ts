@@ -15,6 +15,8 @@ async function boot(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript((t) => localStorage.setItem('mockwave-theme', t), theme);
   await page.goto('/');
   await expect(page.locator('h1', { hasText: 'Basewave' })).toBeVisible();
+  // Rows, Clear and the schema box live on the Schema to Mock tab.
+  await page.getByRole('tab', { name: 'Schema to Mock' }).click();
 }
 
 for (const theme of ['light', 'dark'] as const) {
